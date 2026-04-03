@@ -18,30 +18,53 @@ export const PatientDashboard = () => {
   const [trends, setTrends] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [statsResponse, appointmentsResponse, analysesResponse, trendsResponse] = await Promise.all([
-          userService.getStats(),
-          appointmentService.getAll().catch(() => ({ appointments: [] })),
-          aiService.getAll().catch(() => ({ analyses: [] })),
-          userService.getTrends().catch(() => ({ trends: [] })),
-        ]);
-        setStats(statsResponse.stats);
-        const appointments = appointmentsResponse.appointments || [];
-        setRecentAppointments(appointments.slice(0, 3));
-        const analyses = analysesResponse.analyses || [];
-        setRecentAnalyses(analyses.slice(0, 3));
-        setTrends(trendsResponse.trends || []);
-      } catch (error) {
-        console.error('Failed to fetch data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+ useEffect(() => {
+  if (!user?._id) return;
 
-    fetchData();
-  }, []);
+  const fetchData = async () => {
+    try {
+      const [statsResponse, appointmentsResponse, analysesResponse, trendsResponse] = await Promise.all([
+        userService.getStats(),
+        appointmentService.getAll().catch(() => ({ appointments: [] })),
+        aiService.getAll().catch(() => ({ analyses: [] })),
+        userService.getTrends().catch(() => ({ trends: [] })),
+      ]);
+
+      const appointments = appointmentsResponse.appointments || [];
+
+      const patientAppointments = appointments.filter(
+        (appointment) =>
+          appointment.patient?._id === user._id ||
+          appointment.patient === user._id
+      );
+
+      setRecentAppointments(patientAppointments.slice(0, 3));
+
+      const upcomingAppointments = patientAppointments.filter((appointment) => {
+        const appointmentDateTime = new Date(
+          `${appointment.appointmentDate}T${appointment.appointmentTime}`
+        );
+        return appointmentDateTime > new Date();
+      });
+
+      setStats({
+        ...statsResponse.stats,
+        myAppointments: patientAppointments.length,
+        upcomingAppointments: upcomingAppointments.length,
+      });
+
+      const analyses = analysesResponse.analyses || [];
+      setRecentAnalyses(analyses.slice(0, 3));
+      setTrends(trendsResponse.trends || []);
+    } catch (error) {
+      console.error('Failed to fetch data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchData();
+}, [user]);
 
   if (loading) {
     return <div className="text-center py-12">Loading...</div>;
