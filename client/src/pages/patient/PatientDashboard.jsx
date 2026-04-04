@@ -19,7 +19,7 @@ export const PatientDashboard = () => {
   const [loading, setLoading] = useState(true);
 
  useEffect(() => {
-  if (!user?._id) return;
+  if (!user.id || user._id) return;
 
   const fetchData = async () => {
     try {
